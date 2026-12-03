@@ -3,7 +3,7 @@
     "name": "Asta Chemma",
     "slug": "asta-chemma",
     "scheme": "astachemma",
-    "version": "5.3.1",
+    "version": "5.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

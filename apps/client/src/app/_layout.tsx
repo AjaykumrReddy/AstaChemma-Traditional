@@ -41,6 +41,7 @@ function RootLayout() {
         {/* Menu screens draw their own background and top bar. */}
         <Stack.Screen name="setup" options={{ headerShown: false }} />
         <Stack.Screen name="online" options={{ headerShown: false }} />
+        <Stack.Screen name="room" options={{ headerShown: false }} />
         <Stack.Screen name="lobby" options={{ headerShown: false }} />
         <Stack.Screen name="match" options={{ headerShown: false }} />
         <Stack.Screen name="join/[code]" options={{ headerShown: false }} />

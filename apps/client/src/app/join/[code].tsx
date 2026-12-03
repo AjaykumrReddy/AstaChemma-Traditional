@@ -11,7 +11,7 @@ import { colors, radius, space } from '../../theme';
 /**
  * An invite link (astachemma://join/ABCD, opened from https://…/join/ABCD):
  * join that room straight away if we know the player's name, otherwise show
- * Play Online with the code filled in.
+ * Friends Room with the code filled in.
  */
 export default function JoinScreen() {
   const router = useRouter();
@@ -29,14 +29,14 @@ export default function JoinScreen() {
     const go = () => {
       setStarted(true);
       if (!isValidCode(code)) {
-        router.replace('/online');
+        router.replace('/room');
         return;
       }
       const store = useOnlineStore.getState();
       const profileName = useAccountStore.getState().profile?.name;
       const name = store.name.trim() || (profileName && profileName !== DEFAULT_GUEST_NAME ? profileName : '');
       if (!name || !isAcceptableName(name)) {
-        router.replace({ pathname: '/online', params: { code } });
+        router.replace({ pathname: '/room', params: { code } });
         return;
       }
       store.setName(name);
@@ -57,8 +57,8 @@ export default function JoinScreen() {
       {error ? (
         <View style={styles.box}>
           <Text style={styles.error}>{t.onlineError[error]}</Text>
-          <Pressable style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={() => router.replace('/online')} accessibilityRole="button">
-            <Text style={styles.buttonText}>{t.modeOnline}</Text>
+          <Pressable style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={() => router.replace('/room')} accessibilityRole="button">
+            <Text style={styles.buttonText}>{t.modeRoom}</Text>
           </Pressable>
         </View>
       ) : (

@@ -198,6 +198,12 @@ export interface Strings {
   modePassPlaySub: string;
   modeLearn: string;
   modeLearnSub: string;
+  modeRoom: string;
+  modeRoomSub: string;
+  /** In settings: play the guided first game again. */
+  learnToPlay: string;
+  /** Under the avatar when signed in. */
+  googleAccount: string;
   newBadge: string;
   close: string;
   back: string;
@@ -421,7 +427,7 @@ const en: Strings = {
   createRoomHint: 'You get a code to share with friends.',
   create: 'Create room',
   joinRoom: 'Join a room',
-  joinRoomHint: 'Enter the 4-character code a friend shared.',
+  joinRoomHint: 'Enter the 4-digit code a friend shared.',
   join: 'Join',
   connecting: 'Connecting…',
   reconnecting: 'Connection lost – reconnecting…',
@@ -477,13 +483,17 @@ const en: Strings = {
   turnSecondsLeft: (s) => `${s}s`,
   quickMatchTag: 'Quick match',
   modeOnline: 'Play Online',
-  modeOnlineSub: 'Friends anywhere',
+  modeOnlineSub: 'Quick match',
   modeComputer: 'vs Computer',
   modeComputerSub: 'Easy, medium or hard',
   modePassPlay: 'Pass & Play',
   modePassPlaySub: 'Friends on this phone',
   modeLearn: 'Learn',
   modeLearnSub: 'A guided first game',
+  modeRoom: 'Friends Room',
+  modeRoomSub: 'Play with a room code',
+  learnToPlay: 'Learn with a guided game',
+  googleAccount: 'Google account',
   newBadge: 'NEW',
   close: 'Close',
   back: 'Back',
@@ -799,7 +809,7 @@ const te: Strings = {
   createRoomHint: 'స్నేహితులకు పంపడానికి ఒక కోడ్ వస్తుంది.',
   create: 'గది సృష్టించండి',
   joinRoom: 'గదిలో చేరండి',
-  joinRoomHint: 'స్నేహితుడు పంపిన 4 అక్షరాల కోడ్ ఇవ్వండి.',
+  joinRoomHint: 'స్నేహితుడు పంపిన 4 అంకెల కోడ్ ఇవ్వండి.',
   join: 'చేరండి',
   connecting: 'కనెక్ట్ అవుతోంది…',
   reconnecting: 'కనెక్షన్ పోయింది – మళ్ళీ కలుపుతోంది…',
@@ -855,13 +865,17 @@ const te: Strings = {
   turnSecondsLeft: (s) => `${s} సె`,
   quickMatchTag: 'త్వరిత ఆట',
   modeOnline: 'ఆన్‌లైన్ ఆట',
-  modeOnlineSub: 'దూరపు స్నేహితులతో',
+  modeOnlineSub: 'క్విక్ మ్యాచ్',
   modeComputer: 'కంప్యూటర్‌తో',
   modeComputerSub: 'సులువు, మధ్యస్థం, కష్టం',
   modePassPlay: 'ఒకే ఫోన్‌లో',
   modePassPlaySub: 'స్నేహితులతో కలిసి',
   modeLearn: 'నేర్చుకోండి',
   modeLearnSub: 'గైడెడ్ మొదటి ఆట',
+  modeRoom: 'స్నేహితుల గది',
+  modeRoomSub: 'గది కోడ్‌తో ఆడండి',
+  learnToPlay: 'గైడెడ్ ఆటతో నేర్చుకోండి',
+  googleAccount: 'Google ఖాతా',
   newBadge: 'కొత్త',
   close: 'మూసివేయి',
   back: 'వెనక్కి',

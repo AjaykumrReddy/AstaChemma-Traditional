@@ -26,9 +26,11 @@ export function supportedProtocol(version: number): boolean {
 /** Largest message either side accepts, in bytes. */
 export const MAX_MESSAGE_BYTES = 16 * 1024;
 
-/** Room codes: 4 characters from an alphabet without look-alikes (no I, O, 0, 1). */
-export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** Room codes: 4 digits, easy to read out and type on a number pad. */
+export const CODE_ALPHABET = '0123456789';
 export const CODE_LENGTH = 4;
+/** Letter codes from before 5.4 (no I, O, 0, 1); still accepted so open rooms carry on. */
+const LEGACY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export const MAX_NAME_LENGTH = 16;
 
@@ -380,7 +382,10 @@ export function normaliseCode(code: string): string {
 }
 
 export function isValidCode(code: string): boolean {
-  return code.length === CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c));
+  return (
+    code.length === CODE_LENGTH &&
+    ([...code].every((c) => CODE_ALPHABET.includes(c)) || [...code].every((c) => LEGACY_CODE_ALPHABET.includes(c)))
+  );
 }
 
 export function cleanName(name: unknown): string | null {

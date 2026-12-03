@@ -93,3 +93,35 @@ export function LearnIcon({ size }: { size: number }) {
     </Svg>
   );
 }
+
+/** A friends' room: a wooden door with a number plate, light spilling out. */
+export function RoomIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 64 64">
+      <Defs>
+        <RadialGradient id="roomGlow" cx="50%" cy="55%" r="55%">
+          <Stop offset="0" stopColor="#FFF4C2" stopOpacity={0.85} />
+          <Stop offset="1" stopColor="#FFF4C2" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={32} cy={36} r={26} fill="url(#roomGlow)" />
+      {/* frame and door, ajar */}
+      <Path d="M 14 60 L 14 22 Q 14 8 32 8 Q 50 8 50 22 L 50 60 Z" fill="#7A4A1E" stroke={OUTLINE} strokeWidth={2} />
+      <Path d="M 19 60 L 19 23 Q 19 13 32 13 Q 45 13 45 23 L 45 60 Z" fill="#FFE7A3" />
+      <Path d="M 19 60 L 19 23 Q 19 13 30 13 L 36 16 L 36 60 Z" fill="#C9792E" stroke={OUTLINE} strokeWidth={1.8} />
+      <Line x1={24} y1={26} x2={24} y2={56} stroke="#9A5A22" strokeWidth={1.4} />
+      <Line x1={31} y1={27} x2={31} y2={56} stroke="#9A5A22" strokeWidth={1.4} />
+      <Circle cx={33} cy={40} r={1.8} fill="#FFD25E" stroke={OUTLINE} strokeWidth={0.8} />
+      {/* number plate */}
+      <Rect x={20} y={1} width={24} height={12} rx={3} fill="#FFD25E" stroke={OUTLINE} strokeWidth={1.8} />
+      <SvgText x={32} y={10.5} textAnchor="middle" fontSize={9} fontWeight="900" fill="#2B1A08">
+        1234
+      </SvgText>
+      {/* two friends' shadows by the door */}
+      <Circle cx={8} cy={46} r={4.5} fill="#FFD25E" stroke={OUTLINE} strokeWidth={1.6} />
+      <Path d="M 1 62 Q 1 52 8 52 Q 15 52 15 62 Z" fill="#FFD25E" stroke={OUTLINE} strokeWidth={1.6} />
+      <Circle cx={56} cy={46} r={4.5} fill="#FFB347" stroke={OUTLINE} strokeWidth={1.6} />
+      <Path d="M 49 62 Q 49 52 56 52 Q 63 52 63 62 Z" fill="#FFB347" stroke={OUTLINE} strokeWidth={1.6} />
+    </Svg>
+  );
+}

@@ -24,7 +24,7 @@ import { Backdrop } from '../components/Backdrop';
 import { BoardDrawing } from '../components/BoardDrawing';
 import { CLASSIC, VIEW_PAD } from '../components/boardGeometry';
 import { IconButton, Popup } from '../components/Chrome';
-import { ComputerIcon, LearnIcon, OnlineIcon, PassPlayIcon } from '../components/ModeIcons';
+import { ComputerIcon, OnlineIcon, PassPlayIcon, RoomIcon } from '../components/ModeIcons';
 import { LOGO_ASPECT, Logo } from '../components/Logo';
 import { ModeTile } from '../components/ModeTile';
 import { SeatMark } from '../components/SeatMark';
@@ -150,8 +150,6 @@ export default function HomeScreen() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const startTutorial = useGameStore((s) => s.startTutorial);
-  const tutorialDone = useGameStore((s) => s.tutorialDone);
-  const hydrated = useGameStore((s) => s.hydrated);
   const profile = useAccountStore((s) => s.profile);
   const resumeDismissed = useGameStore((s) => s.resumeDismissed);
   const session = useOnlineStore((s) => s.session);
@@ -360,13 +358,12 @@ export default function HomeScreen() {
                 height={tileHeight}
               />
               <ModeTile
-                id="learn"
-                title={t.modeLearn}
-                subtitle={t.modeLearnSub}
-                icon={<LearnIcon size={iconSize} />}
-                colours={{ top: '#F7C948', bottom: '#C98A12', base: '#80560A' }}
-                badge={hydrated && !tutorialDone ? t.newBadge : undefined}
-                onPress={playTutorial}
+                id="room"
+                title={t.modeRoom}
+                subtitle={t.modeRoomSub}
+                icon={<RoomIcon size={iconSize} />}
+                colours={{ top: '#B07CF5', bottom: '#6D3BC4', base: '#43207E' }}
+                onPress={() => router.push(session ? '/lobby' : '/room')}
                 height={tileHeight}
               />
             </View>
@@ -379,6 +376,16 @@ export default function HomeScreen() {
         <ScrollView style={{ maxHeight: height * 0.58 }} bounces={false}>
           <SettingsPanel />
         </ScrollView>
+        <Pressable
+          style={styles.secondary}
+          onPress={() => {
+            setSettingsOpen(false);
+            playTutorial();
+          }}
+          accessibilityRole="button"
+        >
+          <Text style={styles.secondaryText}>{t.learnToPlay}</Text>
+        </Pressable>
         <Pressable
           style={styles.secondary}
           onPress={() => {

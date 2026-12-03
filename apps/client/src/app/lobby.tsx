@@ -85,7 +85,7 @@ export default function LobbyScreen() {
     }
   }, [room, openGame, router]);
 
-  if (!session) return <Redirect href="/online" />;
+  if (!session) return <Redirect href="/room" />;
   if (!room) {
     return (
       <View style={styles.loading}>

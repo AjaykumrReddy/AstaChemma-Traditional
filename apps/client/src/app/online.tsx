@@ -1,174 +1,82 @@
-import type { GameMode } from '@asta/engine';
-import { CODE_LENGTH, MAX_NAME_LENGTH, isAcceptableName } from '@asta/protocol';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Backdrop } from '../components/Backdrop';
 import { BoardPicker } from '../components/BoardPicker';
 import { TopBar } from '../components/Chrome';
-import { Segmented } from '../components/Segmented';
+import { OnlineIcon } from '../components/ModeIcons';
 import { useStrings } from '../i18n';
-import { DEFAULT_GUEST_NAME, useAccountStore } from '../account/store';
 import { useOnlineStore } from '../online/store';
+import { useOnlineName } from '../online/useOnlineName';
 import { colors, radius, space } from '../theme';
 
+/** Play Online: a quick match with someone, no code needed. (Rooms with a code are on /room.) */
 export default function OnlineScreen() {
   const router = useRouter();
   const t = useStrings();
-  const name = useOnlineStore((s) => s.name);
-  const setName = useOnlineStore((s) => s.setName);
-  const create = useOnlineStore((s) => s.create);
-  const join = useOnlineStore((s) => s.join);
   const findMatch = useOnlineStore((s) => s.findMatch);
   const status = useOnlineStore((s) => s.status);
   const error = useOnlineStore((s) => s.error);
   const clearError = useOnlineStore((s) => s.clearError);
-  const session = useOnlineStore((s) => s.session);
-  const room = useOnlineStore((s) => s.room);
-
-  const [mode, setMode] = useState<GameMode>('individual');
-  const [players, setPlayers] = useState<2 | 3 | 4>(2);
-  // An invite link may arrive here with the room code filled in.
-  const params = useLocalSearchParams<{ code?: string }>();
-  const [code, setCode] = useState(() => (params.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH));
-  const [nameMissing, setNameMissing] = useState(false);
+  const { withName, nameField } = useOnlineName();
 
   useEffect(() => clearError(), [clearError]);
 
-  // Start from the profile's name (a new guest is just "Player": leave the box empty then).
-  const profileName = useAccountStore((s) => s.profile?.name);
-  useEffect(() => {
-    if (!useOnlineStore.getState().name && profileName && profileName !== DEFAULT_GUEST_NAME) setName(profileName);
-  }, [profileName, setName]);
-
-  // In a room: go to the lobby (it moves on to the game once it starts).
-  // (Only while this screen is showing: a quick match handles its own way in.)
-  const navigation = useNavigation();
-  useEffect(() => {
-    if (session && room && navigation.isFocused()) router.replace('/lobby');
-  }, [session, room, router, navigation]);
-
   const busy = status === 'connecting';
-  const withName = (action: () => void) => {
-    if (!name.trim()) {
-      setNameMissing(true);
-      return;
-    }
-    setNameMissing(false);
-    if (!isAcceptableName(name.trim())) {
-      useOnlineStore.setState({ error: 'bad-name' });
-      return;
-    }
-    action();
-  };
 
   return (
     <View style={styles.screen}>
       <Backdrop />
       <SafeAreaView style={styles.safe}>
-    <TopBar title={t.modeOnline} onBack={() => router.back()} backLabel={t.back} />
-    <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
-      <View style={styles.container}>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.yourName}</Text>
-          <TextInput
-            value={name}
-            onChangeText={(v) => {
-              setName(v);
-              setNameMissing(false);
-            }}
-            placeholder={t.yourName}
-            placeholderTextColor={colors.textMuted}
-            maxLength={MAX_NAME_LENGTH}
-            style={[styles.input, nameMissing && styles.inputError]}
-            accessibilityLabel={t.yourName}
-          />
-          {nameMissing && <Text style={styles.errorText}>{t.nameNeeded}</Text>}
-          <BoardPicker />
-        </View>
+        <TopBar title={t.modeOnline} onBack={() => router.back()} backLabel={t.back} />
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
+          <View style={styles.container}>
+            <View style={styles.hero}>
+              <View style={styles.iconRing}>
+                <OnlineIcon size={92} />
+              </View>
+              <Text style={styles.title}>{t.quickMatch}</Text>
+              <Text style={styles.hint}>{t.quickMatchHint}</Text>
+            </View>
 
-        <View style={[styles.card, styles.quickCard]}>
-          <Text style={styles.cardTitle}>{t.quickMatch}</Text>
-          <Text style={styles.hint}>{t.quickMatchHint}</Text>
-          <Pressable
-            style={({ pressed }) => [styles.primary, (pressed || busy) && styles.pressed]}
-            disabled={busy}
-            onPress={() =>
-              withName(() => {
-                findMatch();
-                router.push('/match');
-              })
-            }
-            accessibilityRole="button"
-          >
-            <Text style={styles.primaryText}>{t.findPlayer}</Text>
-          </Pressable>
-        </View>
+            <View style={styles.card}>
+              {nameField}
+              <BoardPicker />
+              <Pressable
+                style={({ pressed }) => [styles.primary, (pressed || busy) && styles.pressed]}
+                disabled={busy}
+                onPress={() =>
+                  withName(() => {
+                    findMatch();
+                    router.push('/match');
+                  })
+                }
+                accessibilityRole="button"
+              >
+                <Text style={styles.primaryText}>{t.findPlayer}</Text>
+              </Pressable>
+            </View>
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.createRoom}</Text>
-          <Text style={styles.hint}>{t.createRoomHint}</Text>
-          <Segmented
-            options={[
-              { value: 'individual', label: t.individual },
-              { value: 'team', label: t.teams2v2 },
-            ]}
-            value={mode}
-            onChange={setMode}
-          />
-          {mode === 'individual' && (
-            <Segmented
-              options={([2, 3, 4] as const).map((n) => ({ value: n, label: t.playersCount(n) }))}
-              value={players}
-              onChange={setPlayers}
-            />
-          )}
-          <Pressable
-            style={({ pressed }) => [styles.primary, (pressed || busy) && styles.pressed]}
-            disabled={busy}
-            onPress={() => withName(() => create(mode, mode === 'team' ? 4 : players))}
-            accessibilityRole="button"
-          >
-            <Text style={styles.primaryText}>{t.create}</Text>
-          </Pressable>
-        </View>
+            {busy && (
+              <View style={styles.statusRow}>
+                <ActivityIndicator color={colors.chalk} />
+                <Text style={styles.hint}>{t.connecting}</Text>
+              </View>
+            )}
+            {error && <Text style={styles.errorText}>{t.onlineError[error]}</Text>}
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.joinRoom}</Text>
-          <Text style={styles.hint}>{t.joinRoomHint}</Text>
-          <View style={styles.joinRow}>
-            <TextInput
-              value={code}
-              onChangeText={(v) => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH))}
-              placeholder="ABCD"
-              placeholderTextColor={colors.textMuted}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={CODE_LENGTH}
-              style={[styles.input, styles.codeInput]}
-              accessibilityLabel={t.roomCode}
-            />
             <Pressable
-              style={({ pressed }) => [styles.joinButton, (pressed || busy || code.length !== CODE_LENGTH) && styles.pressed]}
-              disabled={busy || code.length !== CODE_LENGTH}
-              onPress={() => withName(() => join(code))}
+              style={({ pressed }) => [styles.roomLink, pressed && styles.pressed]}
+              onPress={() => router.replace('/room')}
               accessibilityRole="button"
             >
-              <Text style={styles.primaryText}>{t.join}</Text>
+              <Text style={styles.roomLinkText}>
+                {t.modeRoom} · {t.modeRoomSub} ›
+              </Text>
             </Pressable>
           </View>
-        </View>
-
-        {busy && (
-          <View style={styles.statusRow}>
-            <ActivityIndicator color={colors.chalk} />
-            <Text style={styles.hint}>{t.connecting}</Text>
-          </View>
-        )}
-        {error && <Text style={[styles.errorText, styles.center]}>{t.onlineError[error]}</Text>}
-      </View>
-    </ScrollView>
+        </ScrollView>
       </SafeAreaView>
     </View>
   );
@@ -177,37 +85,42 @@ export default function OnlineScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   safe: { flex: 1 },
-  scroll: { paddingHorizontal: space.lg, paddingBottom: space.lg },
-  container: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: space.md },
+  scroll: { paddingHorizontal: space.lg, paddingBottom: space.xl, flexGrow: 1 },
+  container: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: space.lg },
+  hero: { alignItems: 'center', gap: space.sm, paddingTop: space.md },
+  iconRing: {
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(79, 141, 255, 0.18)',
+    borderWidth: 2,
+    borderColor: 'rgba(246, 215, 123, 0.5)',
+    marginBottom: space.xs,
+  },
+  title: { color: '#F6D77B', fontSize: 26, fontWeight: '900' },
+  hint: { color: colors.textMuted, fontSize: 14, lineHeight: 20, textAlign: 'center', paddingHorizontal: space.md },
   card: {
     backgroundColor: 'rgba(14, 38, 32, 0.78)',
     borderRadius: radius.lg,
     borderWidth: 1.5,
     borderColor: 'rgba(246, 215, 123, 0.35)',
     padding: space.lg,
-    gap: space.md,
+    gap: space.lg,
   },
-  quickCard: { borderWidth: 2, borderColor: colors.accent },
-  cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  hint: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
-  input: {
-    backgroundColor: 'rgba(0,0,0,0.25)',
-    color: colors.text,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: 12,
-    fontSize: 16,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
+  primary: {
+    backgroundColor: colors.accent,
+    borderRadius: radius.md,
+    paddingVertical: 16,
+    alignItems: 'center',
+    borderBottomWidth: 4,
+    borderBottomColor: '#B8913A',
   },
-  inputError: { borderColor: colors.danger },
-  joinRow: { flexDirection: 'row', gap: space.sm },
-  codeInput: { flex: 1, minWidth: 0, fontSize: 22, fontWeight: '800', letterSpacing: 6, textAlign: 'center' },
-  joinButton: { backgroundColor: colors.accent, borderRadius: radius.md, paddingHorizontal: space.xl, justifyContent: 'center' },
-  primary: { backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center' },
-  primaryText: { color: '#2A2208', fontSize: 16, fontWeight: '800' },
+  primaryText: { color: '#2A2208', fontSize: 18, fontWeight: '900' },
   pressed: { opacity: 0.6 },
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
-  errorText: { color: colors.danger, fontSize: 14, lineHeight: 20 },
-  center: { textAlign: 'center' },
+  errorText: { color: colors.danger, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  roomLink: { alignSelf: 'center', paddingVertical: space.sm, paddingHorizontal: space.md },
+  roomLinkText: { color: colors.chalk, fontSize: 14.5, fontWeight: '700', textDecorationLine: 'underline' },
 });

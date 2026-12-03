@@ -171,7 +171,7 @@ describe('worker', () => {
 describe('rooms', () => {
   it('creates a room with a code and seats the host at the bottom', async () => {
     const { host, welcome } = await createRoom('Asha');
-    expect(welcome.code).toMatch(/^[A-HJ-NP-Z2-9]{4}$/);
+    expect(welcome.code).toMatch(/^[0-9]{4}$/);
     expect(welcome.seat).toBe(0);
     const room = await host.room();
     expect(room.status).toBe('lobby');

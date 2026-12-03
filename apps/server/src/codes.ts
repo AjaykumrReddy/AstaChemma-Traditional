@@ -6,17 +6,19 @@ interface RoomsNamespace {
 }
 
 function randomCode(): string {
-  const bytes = new Uint8Array(CODE_LENGTH);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+  // 32-bit draws keep the modulo bias negligible for a 10-symbol alphabet.
+  const words = new Uint32Array(CODE_LENGTH);
+  crypto.getRandomValues(words);
+  return [...words].map((w) => CODE_ALPHABET[w % CODE_ALPHABET.length]).join('');
 }
 
 /**
- * A room code that isn't in use. With 32^4 codes and short-lived rooms a clash
- * is rare; a few tries is plenty. Null if every try was taken.
+ * A room code that isn't in use. With 10^4 codes and short-lived rooms (they
+ * clear themselves when done) a clash is rare; a few tries is plenty. Null if
+ * every try was taken.
  */
 export async function freshCode(rooms: RoomsNamespace): Promise<string | null> {
-  for (let attempt = 0; attempt < 8; attempt++) {
+  for (let attempt = 0; attempt < 16; attempt++) {
     const code = randomCode();
     if (!(await rooms.getByName(code).exists())) return code;
   }

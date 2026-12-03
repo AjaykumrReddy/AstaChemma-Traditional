@@ -101,7 +101,14 @@ export default function ProfileScreen() {
         <ScrollView contentContainerStyle={styles.scroll} bounces={false} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <Avatar name={trimmed || profile.name} seed={profile.id} size={88} />
-            {profile.guest && <Text style={styles.badge}>{t.guestAccount}</Text>}
+            {profile.guest ? (
+              <Text style={styles.badge}>{t.guestAccount}</Text>
+            ) : (
+              <View style={styles.googleTag} accessibilityLabel={t.signedInAs(null)}>
+                <Text style={styles.googleG}>G</Text>
+                <Text style={styles.googleTagText}>{t.googleAccount}</Text>
+              </View>
+            )}
           </View>
 
           <View style={styles.card}>
@@ -135,28 +142,20 @@ export default function ProfileScreen() {
             {saving === 'bad-name' && <Text style={styles.error}>{t.onlineError['bad-name']}</Text>}
           </View>
 
-          {/* Sign-in: keeps the account when changing phones. */}
-          <View style={styles.card}>
-            {profile.guest ? (
-              <>
-                <Text style={styles.earnText}>{t.guestHint}</Text>
-                {googleSignInAvailable() ? (
-                  <GoogleButton label={t.signInGoogle} busy={signing} onPress={() => void signIn()} />
-                ) : (
-                  <Text style={styles.hint}>{t.googleUnavailable}</Text>
-                )}
-              </>
-            ) : (
-              <>
-                <Text style={styles.earnText}>{t.signedInAs(profile.email)}</Text>
-                <Pressable onPress={() => void signOut()} disabled={signing} style={styles.signOut} accessibilityRole="button">
-                  <Text style={styles.signOutText}>{t.signOut}</Text>
-                </Pressable>
-                <Text style={styles.hint}>{t.signOutHint}</Text>
-              </>
-            )}
-            {signInMessage && <Text style={signInMessage.ok ? styles.ok : styles.error}>{signInMessage.text}</Text>}
-          </View>
+          {/* Sign-in (guests only): keeps the account when changing phones. */}
+          {profile.guest && (
+            <View style={styles.card}>
+              <Text style={styles.earnText}>{t.guestHint}</Text>
+              {googleSignInAvailable() ? (
+                <GoogleButton label={t.signInGoogle} busy={signing} onPress={() => void signIn()} />
+              ) : (
+                <Text style={styles.hint}>{t.googleUnavailable}</Text>
+              )}
+            </View>
+          )}
+          {signInMessage && (
+            <Text style={[signInMessage.ok ? styles.ok : styles.error, styles.center]}>{signInMessage.text}</Text>
+          )}
 
           <View style={[styles.card, styles.coinCard]} accessibilityLabel={t.coinsA11y(profile.coins)}>
             <CoinIcon size={44} />
@@ -204,6 +203,21 @@ export default function ProfileScreen() {
           </View>
 
           {status === 'offline' && <Text style={[styles.hint, styles.center]}>{t.accountOffline}</Text>}
+
+          {!profile.guest && (
+            <View style={styles.signOutBlock}>
+              <Pressable
+                onPress={() => void signOut()}
+                disabled={signing}
+                style={({ pressed }) => [styles.signOutButton, (pressed || signing) && styles.dim]}
+                accessibilityRole="button"
+              >
+                {signing ? <ActivityIndicator color={colors.chalk} /> : <Text style={styles.signOutText}>{t.signOut}</Text>}
+              </Pressable>
+              {profile.email && <Text style={[styles.hint, styles.center]}>{profile.email}</Text>}
+              <Text style={[styles.hint, styles.center]}>{t.signOutHint}</Text>
+            </View>
+          )}
 
           <View style={styles.footerLinks}>
             <Pressable onPress={() => void Linking.openURL(PRIVACY_URL)} style={styles.deleteLink} accessibilityRole="link">
@@ -318,8 +332,45 @@ const styles = StyleSheet.create({
   deleteButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
   cancel: { alignSelf: 'center', paddingVertical: space.sm, paddingHorizontal: space.lg },
   cancelText: { color: colors.chalk, fontSize: 15, fontWeight: '600', textDecorationLine: 'underline' },
-  signOut: { alignSelf: 'flex-start', paddingVertical: 4 },
-  signOutText: { color: colors.danger, fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' },
+  signOutBlock: { gap: space.xs, marginTop: space.md },
+  signOutButton: {
+    alignSelf: 'center',
+    minWidth: 180,
+    alignItems: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: space.xl,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    marginBottom: space.xs,
+  },
+  signOutText: { color: colors.chalk, fontSize: 15, fontWeight: '800' },
+  googleTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 4,
+    paddingRight: space.md,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderWidth: 1,
+    borderColor: 'rgba(246, 215, 123, 0.4)',
+  },
+  googleG: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    color: '#4285F4',
+    fontSize: 13,
+    fontWeight: '900',
+    textAlign: 'center',
+    lineHeight: 20,
+    overflow: 'hidden',
+  },
+  googleTagText: { color: colors.chalk, fontSize: 12.5, fontWeight: '700' },
   note: { color: colors.textMuted, fontSize: 12.5, lineHeight: 18, marginTop: space.xs, fontStyle: 'italic' },
   nameRow: { flexDirection: 'row', gap: space.sm },
   input: {
