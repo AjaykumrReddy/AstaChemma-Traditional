@@ -202,7 +202,6 @@ describe('throw first, then use every throw', () => {
   it('can still use two 4s separately', () => {
     let g = throwAll(createGame(twoPlayers, 1), 4, 4, 1);
     // Both Children come out on the 4s, then one moves 1.
-    expect(g.legalMoves.some((m) => m.join)).toBe(false); // joining would waste the 1
     g = applyMove(g, '0-C1:0');
     g = applyMove(g, g.legalMoves.find((m) => m.pieceId === '0-C2' && m.enters)!.id);
     expect(g.pieces.filter((p) => p.kind === 'child' && p.progress === 0)).toHaveLength(2);
@@ -210,10 +209,22 @@ describe('throw first, then use every throw', () => {
     expect(g.current).toBe(1);
   });
 
-  it('only joins 4s for the Mother, and only two 4s', () => {
-    const out = place(createGame(twoPlayers, 1), { '0-M': 3 });
-    const g = throwAll(out, 4, 4, 2);
-    expect(g.legalMoves.some((m) => m.join)).toBe(false);
+  it('lets 4 + 4 move any piece as one 8, jumping a square it could not stop on', () => {
+    // Mother at index 1; an opponent Child 2 squares ahead (index 3, a plain square),
+    // so a single 4 (2 steps) can't move her. 4 + 4 = 8 jumps her 4 squares to index 5.
+    const target = routeFor(0)[3]!;
+    const theirs = routeFor(2).findIndex((c) => c.row === target.row && c.col === target.col);
+    let g = place(createGame(twoPlayers, 1), { '0-M': 1, '1-C1': theirs, '0-C1': 10 });
+    g = throwAll(g, 4, 4, 3);
+    const mother = g.legalMoves.filter((m) => m.pieceId === '0-M');
+    expect(mother).toEqual([expect.objectContaining({ join: true, to: 5, uses: [0, 1] })]);
+    g = applyMove(g, mother[0]!.id);
+    g = applyMove(g, g.legalMoves[0]!.id); // the Child uses the 3
+    expect(g.pieces.find((p) => p.id === '0-M')!.progress).toBe(5);
+    expect(g.pieces.find((p) => p.id === '0-C1')!.progress).toBe(13);
+    // A Child can use 4 + 4 as an 8 too.
+    const child = throwAll(place(createGame(twoPlayers, 1), { '0-C1': 10 }), 4, 4, 3);
+    expect(child.legalMoves).toContainEqual(expect.objectContaining({ pieceId: '0-C1', join: true, to: 18 }));
   });
 
   it('only joins two 4s, never a 4 and an 8', () => {

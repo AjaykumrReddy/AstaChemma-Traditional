@@ -253,21 +253,27 @@ function movesFor(state: GameState, playerIndex: number, pending: ShellThrow[], 
     }
   });
 
-  // Two held 4s may be joined into an 8, only to release the Mother.
+  // Two 4s may be joined into one 8 and used as an 8 by any piece: it releases
+  // the Mother, or moves a piece in one jump (over a square it couldn't stop on).
   const pair = joinableFours(pending);
-  const mother = piecesOf(state, owner).find((p) => p.kind === 'mother' && p.progress === YARD_INDEX);
-  if (pair && mother) {
-    moves.push({
-      id: `${mother.id}:${pair.join('+')}`,
-      pieceId: mother.id,
-      uses: pair,
-      join: true,
-      from: YARD_INDEX,
-      to: 0,
-      enters: true,
-      captures: [],
-      finishes: false,
-    });
+  if (pair) {
+    for (const piece of piecesOf(state, owner)) {
+      const dest = destinationFor(home, piece, SHELL_COUNT);
+      if (!dest) continue;
+      const captures = landing(state, piece, dest.to, ignoreBlocks);
+      if (captures === null) continue;
+      moves.push({
+        id: `${piece.id}:${pair.join('+')}`,
+        pieceId: piece.id,
+        uses: pair,
+        join: true,
+        from: piece.progress,
+        to: dest.to,
+        enters: dest.enters,
+        captures,
+        finishes: dest.to === home,
+      });
+    }
   }
   return moves;
 }

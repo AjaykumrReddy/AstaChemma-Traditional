@@ -79,12 +79,12 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { key: 'useAll', next: true },
   {
     key: 'enterChild',
-    allowMove: (m, s) => m.enters && pieceOf(s, m)?.kind === 'child',
+    allowMove: (m, s) => m.enters && !m.join && pieceOf(s, m)?.kind === 'child',
     done: (s) => yourChildrenOnBoard(s).length > 0,
   },
   {
     key: 'join',
-    allowMove: (m) => m.join,
+    allowMove: (m, s) => m.join && pieceOf(s, m)?.kind === 'mother',
     done: (s) => s.pieces.some((p) => p.owner === YOU && p.kind === 'mother' && p.progress >= 0),
   },
   {
