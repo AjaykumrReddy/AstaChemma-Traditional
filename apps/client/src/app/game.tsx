@@ -22,7 +22,7 @@ import { CoachCard } from '../components/CoachCard';
 import { SeatMark } from '../components/SeatMark';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { ThrowMat } from '../components/ThrowMat';
-import { useStrings, withDisplayNames, type Strings } from '../i18n';
+import { shortName, useStrings, withDisplayNames, type Strings } from '../i18n';
 import { haptic } from '../feedback/haptics';
 import { useOnlineStore } from '../online/store';
 import { displayState, useGameStore, useTimings } from '../store/game';
@@ -120,18 +120,17 @@ function PlayerChip({
         isCurrent && { borderColor: seat.fill, backgroundColor: `${seat.dark}CC`, shadowColor: seat.fill, shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
       ]}
     >
-      {/* A round badge in the player's colour with their initial (and shape, for colour-blind players). */}
-      <View style={[styles.badgeDisc, compact && styles.badgeDiscCompact, { backgroundColor: seat.fill, borderColor: isCurrent ? '#FFFFFF' : seat.dark }]}>
-        {compact ? (
-          <Text style={[styles.badgeInitial, { color: player.seat === 0 ? '#2A2208' : '#FFFFFF' }]}>{[...player.name][0]?.toUpperCase() ?? ''}</Text>
-        ) : (
+      {/* A round badge in the player's colour (with its shape, for colour-blind players).
+          Left out when all players share one row: on narrow phones the name needs the room. */}
+      {!compact && (
+        <View style={[styles.badgeDisc, { backgroundColor: seat.fill, borderColor: isCurrent ? '#FFFFFF' : seat.dark }]}>
           <SeatMark seat={player.seat} size={14} />
-        )}
-      </View>
+        </View>
+      )}
       <View style={{ flexShrink: 1, minWidth: 0 }}>
         <Text style={[styles.chipName, compact && styles.chipNameCompact]} numberOfLines={1}>
           {isWinner ? '🏆 ' : ''}
-          {player.name}
+          {compact ? shortName(t, player.name) : player.name}
         </Text>
         <View style={styles.chipMeta}>
           {pieces.map((p) => (
@@ -765,8 +764,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  badgeDiscCompact: { width: 28, height: 28, borderRadius: 14 },
-  badgeInitial: { fontSize: 15, fontWeight: '900' },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

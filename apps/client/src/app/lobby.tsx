@@ -104,7 +104,7 @@ export default function LobbyScreen() {
     <View style={styles.screen}>
       <Backdrop />
       <SafeAreaView style={styles.safe}>
-    <TopBar title={t.modeOnline} onBack={() => router.back()} backLabel={t.back} />
+    <TopBar title={t.modeRoom} onBack={() => router.back()} backLabel={t.back} />
     <ScrollView contentContainerStyle={styles.scroll} bounces={false}>
       <View style={styles.container}>
         {status === 'reconnecting' && <Text style={styles.banner}>{t.reconnecting}</Text>}

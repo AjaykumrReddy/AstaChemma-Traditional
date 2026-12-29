@@ -10,8 +10,8 @@ Images in this folder:
 |---|---|
 | `icon-512.png` | App icon (512 × 512) |
 | `feature-graphic.png` | Feature graphic (1024 × 500) |
-| `screenshots-en/1…6.png` | Phone screenshots, English (1080 × 1920) |
-| `screenshots-te/1…6.png` | Phone screenshots, Telugu listing (1080 × 1920) |
+| `screenshots-en/1…8.png` | Phone screenshots, English (1080 × 1920) |
+| `screenshots-te/1…8.png` | Phone screenshots, Telugu listing (1080 × 1920) |
 | `raw/` | The plain app screenshots the framed ones were made from |
 
 The screenshots come from the real app, with sample players and coins.
@@ -44,14 +44,14 @@ Asta Chemma Traditional (అష్ట చెమ్మ) is the traditional board 
 HOW IT PLAYS
 • Throw five cowrie shells and count how many land open: 1, 2, 3, 4 or 8.
 • Bring your Mother and two Children from your starting area round the outer ring, through the inner ring and home to the lotus in the centre.
-• A 4 or an 8 earns another throw – keep it for later, or join two 4s to release your Mother.
+• A 4 or an 8 earns another throw. Throw until a 1, 2 or 3 comes up, then use every throw – if one can't be used, the turn is lost. Two 4s join into an 8 to release your Mother or jump ahead.
 • Capture like for like – a Child takes a Child, a Mother takes a Mother – and throw again. The X squares are safe.
 • First to bring all three pieces home wins. Play in teams of two, too.
 
 PLAY YOUR WAY
 • Against the computer – easy, medium or hard.
 • Pass & Play – family and friends on one phone, 2 to 4 players or 2 v 2 teams. Sitting face to face? Each side gets its own throwing mat.
-• Online with friends – create a room, share the 4-letter code and play together on your own phones. Everyone sees their own side at the bottom. Lost your connection? Rejoin and carry on – the computer keeps your seat warm.
+• Online with friends – create a room, share the 4-digit code and play together on your own phones. Everyone sees their own side at the bottom. Lost your connection? Rejoin and carry on – the computer keeps your seat warm.
 • Quick match – no code needed: tap "Find a player" and play someone online right away.
 • Two boards – the classic 5×5 or the big 7×7, for any game, online too.
 
@@ -73,19 +73,19 @@ MADE WITH CARE
 ## Full description – Telugu
 
 ```
-అష్ట చెమ్మ – తెలుగు ఇళ్లలో గవ్వలతో, సుద్దతో గీసిన 5×5 బోర్డుపై ఆడే సాంప్రదాయ ఆట – ఇప్పుడు మీ ఫోన్‌లో, అసలైన ఇంటి నియమాలతో.
+అష్ట చెమ్మ – తెలుగు ఇళ్లలో గవ్వలతో, సుద్దతో గీసిన బోర్డుపై ఆడే సాంప్రదాయ ఆట – ఇప్పుడు మీ ఫోన్‌లో, అసలైన ఇంటి నియమాలతో. సాంప్రదాయ 5×5 బోర్డు లేదా పెద్ద 7×7 బోర్డుపై ఆడండి.
 
 ఎలా ఆడాలి
 • ఐదు గవ్వలు వేసి ఎన్ని తెరుచుకున్నాయో లెక్కించండి: 1, 2, 3, 4 లేదా 8.
 • మీ తల్లిని, ఇద్దరు పిల్లలను బయటి వలయం చుట్టూ, లోపలి వలయం గుండా మధ్యలోని తామర ఇంటికి చేర్చండి.
-• 4 లేదా 8 పడితే మరో వేటు – తర్వాతకి ఉంచుకోవచ్చు, లేదా రెండు 4లు కలిపి తల్లిని దించవచ్చు.
+• 4 లేదా 8 పడితే మరో వేటు. 1, 2 లేదా 3 పడే వరకు వేసి, తర్వాత ప్రతి వేటునూ వాడాలి – ఒక్కటి వాడలేకపోయినా ఆ వంతు పోతుంది. రెండు 4లు కలిపి 8గా తల్లిని దించవచ్చు లేదా ముందుకు దూకవచ్చు.
 • ఒకే రకం కాయను కొట్టండి – పిల్ల పిల్లను, తల్లి తల్లిని – మరో వేటు పొందండి. X గడులు సురక్షితం.
 • మూడు కాయలనూ మొదట ఇంటికి చేర్చినవారే గెలుస్తారు. ఇద్దరిద్దరు జట్లుగానూ ఆడవచ్చు.
 
 మీకు నచ్చినట్లు ఆడండి
 • కంప్యూటర్‌తో – సులువు, మధ్యస్థం లేదా కష్టం.
-• ఒకే ఫోన్‌లో – కుటుంబం, స్నేహితులతో, 2 నుండి 4 మంది లేదా 2 v 2 జట్లు.
-• స్నేహితులతో ఆన్‌లైన్ – గది సృష్టించి, 4 అక్షరాల కోడ్ పంపి, ఎవరి ఫోన్‌లో వారు కలిసి ఆడండి. ప్రతి ఒక్కరికీ తమ వైపు కిందనే కనిపిస్తుంది. కనెక్షన్ పోయిందా? మళ్ళీ చేరి కొనసాగించండి – అప్పటిదాకా కంప్యూటర్ మీ స్థానంలో ఆడుతుంది.
+• ఒకే ఫోన్‌లో – కుటుంబం, స్నేహితులతో, 2 నుండి 4 మంది లేదా 2 v 2 జట్లు. ఎదురెదురుగా కూర్చున్నారా? ప్రతి వైపుకూ సొంత చాప.
+• స్నేహితులతో ఆన్‌లైన్ – గది సృష్టించి, 4 అంకెల కోడ్ పంపి, ఎవరి ఫోన్‌లో వారు కలిసి ఆడండి. ప్రతి ఒక్కరికీ తమ వైపు కిందనే కనిపిస్తుంది. కనెక్షన్ పోయిందా? మళ్ళీ చేరి కొనసాగించండి – అప్పటిదాకా కంప్యూటర్ మీ స్థానంలో ఆడుతుంది.
 • త్వరిత ఆట – కోడ్ అవసరం లేదు: "ఆటగాడిని వెతకండి" నొక్కితే ఆన్‌లైన్‌లో ఉన్న ఎవరితోనైనా వెంటనే ఆడవచ్చు.
 
 ఆడుతూనే నేర్చుకోండి
@@ -107,6 +107,16 @@ MADE WITH CARE
 
 | # | English | Telugu |
 |---|---|---|
+| 1 | Asta Chemma, the way your family plays · Cowrie shells, marbles and the true house rules | మీ ఇంట్లో ఆడే అష్ట చెమ్మ · గవ్వలు, గోళీలు, అసలైన ఇంటి నియమాలు |
+| 2 | Tap the mat, throw the cowries · Throw until a 1, 2 or 3 – then use every throw | చాపను నొక్కి గవ్వలు వేయండి · 1, 2 లేదా 3 పడే వరకు వేయండి – తర్వాత ప్రతి వేటునూ వాడండి |
+| 3 | 5×5 or the big 7×7 board · Same rules, a longer road home | 5×5 లేదా పెద్ద 7×7 బోర్డు · అవే నియమాలు, ఇంటికి ఇంకా పొడవైన దారి |
+| 4 | Face to face on one phone · Each player throws on their own mat | ఒకే ఫోన్‌లో ఎదురెదురుగా · ఒక్కొక్కరూ తమ సొంత చాపపై వేస్తారు |
+| 5 | Play online · Share a 4-digit room code, or find a player now | ఆన్‌లైన్ ఆట · 4 అంకెల గది కోడ్ పంపండి, లేదా ఇప్పుడే ఆటగాడిని వెతకండి |
+| 6 | Earn coins, collect new looks · Boards, marbles and cowries – just for fun | నాణేలు సంపాదించండి · బోర్డులు, గోళీలు, గవ్వలు – సరదా కోసమే |
+| 7 | Climb the weekly leaderboard · Win online games against real players | లీడర్‌బోర్డ్‌లో పైకి ఎదగండి · నిజమైన ఆటగాళ్లపై ఆన్‌లైన్‌లో గెలవండి |
+| 8 | Learn as you play · A guided first game and clear rules | ఆడుతూనే నేర్చుకోండి · గైడెడ్ మొదటి ఆట, సులభమైన నియమాలు |
+
+---|---|---|
 | 1 | Asta Chemma, the way your family plays | మీ ఇంట్లో ఆడే అష్ట చెమ్మ |
 | 2 | Tap the mat, throw the cowries | చాపను నొక్కి గవ్వలు వేయండి |
 | 3 | 5×5 or the big 7×7 board | 5×5 లేదా పెద్ద 7×7 బోర్డు |

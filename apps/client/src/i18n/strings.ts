@@ -28,6 +28,7 @@ export interface Strings {
   seat: Record<Seat, string>;
   you: string;
   computer: (n: number) => string;
+  computerShort: (n: number) => string;
   player: (n: number) => string;
   level: Record<'human' | BotLevel, string>;
   cpuTag: (level: BotLevel) => string;
@@ -302,6 +303,7 @@ const en: Strings = {
   seat: { 0: 'Bottom', 1: 'Right', 2: 'Top', 3: 'Left' },
   you: 'You',
   computer: (n) => `Computer ${n}`,
+  computerShort: (n) => `CPU ${n}`,
   player: (n) => `Player ${n}`,
   level: { human: 'Human', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   cpuTag: (level) => `CPU ${en.level[level].toLowerCase()}`,
@@ -637,7 +639,7 @@ const en: Strings = {
         'A 4 or an 8 gives you another throw.',
         'Bringing a piece home also gives you another throw.',
         'So does capturing an opponent’s piece.',
-        'If no piece can move, the turn is simply lost.',
+        'If your throws can’t all be used, the turn is lost and nothing moves.',
       ],
     },
     {
@@ -685,6 +687,7 @@ const te: Strings = {
   seat: { 0: 'కింద', 1: 'కుడి', 2: 'పైన', 3: 'ఎడమ' },
   you: 'మీరు',
   computer: (n) => `కంప్యూటర్ ${n}`,
+  computerShort: (n) => `CPU ${n}`,
   player: (n) => `ఆటగాడు ${n}`,
   level: { human: 'మనిషి', easy: 'సులభం', medium: 'మధ్యస్థం', hard: 'కష్టం' },
   cpuTag: (level) => `CPU · ${te.level[level]}`,
@@ -1020,7 +1023,7 @@ const te: Strings = {
         '4 లేదా 8 పడితే మరో వేటు వస్తుంది.',
         'కాయను ఇంటికి చేర్చినా మరో వేటు వస్తుంది.',
         'ప్రత్యర్థి కాయను కొట్టినా మరో వేటు వస్తుంది.',
-        'ఏ కాయా కదలలేకపోతే ఆ వంతు పోతుంది.',
+        'మీ వేట్లన్నీ వాడలేకపోతే ఆ వంతు పోతుంది – ఏ కాయా కదలదు.',
       ],
     },
     {
@@ -1077,6 +1080,12 @@ export function displayName(t: Strings, name: string, seat: Seat): string {
     if (name === lang.colour[seat]) return t.colour[seat];
     for (let n = 0; n <= 3; n++) if (name === lang.computer(n)) return t.computer(n);
   }
+  return name;
+}
+
+/** A default computer name in its short form ("CPU 2"), for chips on narrow phones. */
+export function shortName(t: Strings, name: string): string {
+  for (const lang of [en, te]) for (let n = 0; n <= 3; n++) if (name === lang.computer(n)) return t.computerShort(n);
   return name;
 }
 
