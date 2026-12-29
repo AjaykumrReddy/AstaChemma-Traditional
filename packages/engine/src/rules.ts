@@ -186,9 +186,9 @@ export function canCapture(state: GameState, attacker: Piece, victim: Piece): bo
  * partner's, or an opponent of the other kind is not allowed. X squares and
  * home can always be shared.
  */
-function landing(state: GameState, mover: Piece, to: number): string[] | null {
+function landing(state: GameState, mover: Piece, to: number, ignoreBlocks = false): string[] | null {
   const board = boardOf(state);
-  if (to >= board.home) return [];
+  if (to >= board.home || ignoreBlocks) return [];
   const target = cellAt(board, seatOf(state, mover.owner), to);
   if (!target || isSafeCell(board, target)) return [];
   const occupants = state.pieces.filter((p) => {
@@ -219,8 +219,13 @@ function joinableFours(pending: ShellThrow[]): [number, number] | null {
   return fours.length >= 2 ? [fours[0]!, fours[1]!] : null;
 }
 
-/** All legal moves for the current player with their pending throws. */
-export function legalMovesFor(state: GameState, playerIndex: number, pending: ShellThrow[]): Move[] {
+/**
+ * Every move the pieces allow for these throws, one throw (or one joined pair
+ * of 4s) at a time, without the rule that all throws must be used. With
+ * `ignoreBlocks`, squares taken by other pieces are treated as free (used to
+ * ask whether throws could ever be used).
+ */
+function movesFor(state: GameState, playerIndex: number, pending: ShellThrow[], ignoreBlocks = false): Move[] {
   const owner = controlledPlayer(state, playerIndex);
   const home = boardOf(state).home;
   const moves: Move[] = [];
@@ -232,7 +237,7 @@ export function legalMovesFor(state: GameState, playerIndex: number, pending: Sh
     for (const piece of piecesOf(state, owner)) {
       const dest = destinationFor(home, piece, result.open);
       if (!dest) continue;
-      const captures = landing(state, piece, dest.to);
+      const captures = landing(state, piece, dest.to, ignoreBlocks);
       if (captures === null) continue;
       moves.push({
         id: `${piece.id}:${index}`,
@@ -267,6 +272,53 @@ export function legalMovesFor(state: GameState, playerIndex: number, pending: Sh
   return moves;
 }
 
+/** The pieces and pending throws after a move (no events, no turn handling). */
+function afterMove(state: GameState, move: Move): GameState {
+  const captured = new Set(move.captures);
+  const used = new Set(move.uses);
+  return {
+    ...state,
+    pieces: state.pieces.map((p) => {
+      if (p.id === move.pieceId) return { ...p, progress: move.to };
+      if (captured.has(p.id)) return { ...p, progress: YARD_INDEX };
+      return p;
+    }),
+    pending: state.pending.filter((_, i) => !used.has(i)),
+  };
+}
+
+/**
+ * Whether the current player can use every pending throw, in some order.
+ * Winning the game with throws to spare counts as using them.
+ */
+function canUseAll(state: GameState, ignoreBlocks = false): boolean {
+  if (state.pending.length === 0 || winnersAfter(state).length > 0) return true;
+  return movesFor(state, state.current, state.pending, ignoreBlocks).some((m) => canUseAll(afterMove(state, m), ignoreBlocks));
+}
+
+/**
+ * All legal moves for the current player with their pending throws: every
+ * throw of the turn must be used, so only moves after which the rest can
+ * still all be used are allowed.
+ */
+export function legalMovesFor(state: GameState, playerIndex: number, pending: ShellThrow[]): Move[] {
+  const withPending = { ...state, current: playerIndex, pending };
+  return movesFor(withPending, playerIndex, pending).filter((m) => canUseAll(afterMove(withPending, m)));
+}
+
+/** A representative 4 (four shells open). */
+const FOUR: ShellThrow = makeThrow([true, true, true, true, false]);
+
+/**
+ * While still throwing (after a 4 or an 8): whether the throws so far could
+ * still all be used. Pieces don't move until the throwing ends, so a square
+ * that's taken now may be free by then; the one thing a later throw can add
+ * is another 4 to join with a 4 for the Mother.
+ */
+function stillUsable(state: GameState): boolean {
+  return canUseAll(state, true) || canUseAll({ ...state, pending: [...state.pending, FOUR] }, true);
+}
+
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
@@ -275,31 +327,34 @@ function nextPlayer(state: GameState): number {
   return (state.current + 1) % state.players.length;
 }
 
-/**
- * 4s and 8s may be kept: while every pending throw is a 4 or an 8, the player
- * can throw again first and use the kept throws afterwards, in any order.
- */
-function holdAllowed(state: GameState): boolean {
-  return state.bonusThrow && state.pending.length > 0 && state.pending.every((t) => earnsExtraTurn(t.open));
+/** The turn passes to the next player. */
+function passTurn(state: GameState, events: GameEvent[]): GameState {
+  return {
+    ...state,
+    pending: [],
+    legalMoves: [],
+    canHold: false,
+    current: nextPlayer(state),
+    phase: 'awaitingThrow',
+    bonusThrow: false,
+    turn: state.turn + 1,
+    events,
+  };
 }
 
 /**
  * Work out what the current player does next with their pending throws:
- * choose a move, throw again (when holding 4s), or end the turn.
+ * choose a move, or (when they're all used) throw again or end the turn.
+ * Every throw must be used: if they can't all be, nothing moves and the turn
+ * passes on, extra throws included.
  */
 function settle(state: GameState, events: GameEvent[]): GameState {
-  const legalMoves = legalMovesFor(state, state.current, state.pending);
-  const canHold = holdAllowed(state);
-  if (legalMoves.length > 0) {
-    return { ...state, phase: 'awaitingMove', legalMoves, canHold, events };
+  if (state.pending.length > 0) {
+    const legalMoves = legalMovesFor(state, state.current, state.pending);
+    if (legalMoves.length > 0) return { ...state, phase: 'awaitingMove', legalMoves, canHold: false, events };
+    events.push({ type: 'noMove', player: state.current });
+    return passTurn(state, events);
   }
-  // Nothing can move now, but kept 4s/8s may still be used after the next
-  // throw (another 4 to join, or a move that clears the way).
-  if (canHold) {
-    events.push({ type: 'hold', player: state.current });
-    return { ...state, phase: 'awaitingThrow', legalMoves: [], canHold: false, events };
-  }
-  if (state.pending.length > 0) events.push({ type: 'noMove', player: state.current });
   const cleared = { ...state, pending: [], legalMoves: [], canHold: false };
   if (state.bonusThrow) {
     events.push({ type: 'extraTurn', player: state.current });
@@ -329,20 +384,32 @@ export function throwShells(state: GameState): GameState {
 
 /**
  * Apply a known throw result (used by throwShells, tests and replays).
- * Allowed when a throw is due, or mid-turn to keep 4s/8s and throw again.
+ *
+ * A 4 or an 8 means throwing again straight away: pieces move only once the
+ * throwing ends with a 1, 2 or 3, and then every throw must be used. If the
+ * throws so far could never all be used, the turn ends at once.
  */
 export function applyThrow(state: GameState, result: ShellThrow): GameState {
+  // (A game saved under the old rules may still be offering to keep a 4.)
   const holding = state.phase === 'awaitingMove' && state.canHold;
   if (state.phase !== 'awaitingThrow' && !holding) throw new Error(`Cannot throw during ${state.phase}`);
-  const events: GameEvent[] = [];
-  if (holding) events.push({ type: 'hold', player: state.current });
-  events.push({ type: 'throw', player: state.current, result });
+  const events: GameEvent[] = [{ type: 'throw', player: state.current, result }];
   const next: GameState = {
     ...state,
     lastThrow: result,
     pending: [...state.pending, result],
-    bonusThrow: earnsExtraTurn(result.open),
+    bonusThrow: false,
+    legalMoves: [],
+    canHold: false,
   };
+  if (earnsExtraTurn(result.open)) {
+    if (!stillUsable(next)) {
+      events.push({ type: 'noMove', player: state.current });
+      return passTurn(next, events);
+    }
+    events.push({ type: 'extraTurn', player: state.current });
+    return { ...next, phase: 'awaitingThrow', events };
+  }
   return settle(next, events);
 }
 

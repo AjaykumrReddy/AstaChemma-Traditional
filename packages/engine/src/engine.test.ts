@@ -27,6 +27,8 @@ const HOME_INDEX = B5.home;
 const routeFor = (seat: Seat) => B5.routes[seat];
 
 const open = (n: number) => makeThrow([0, 1, 2, 3, 4].map((i) => i < n));
+/** Several throws in a row. */
+const throwAll = (g: GameState, ...opens: number[]) => opens.reduce((s, n) => applyThrow(s, open(n)), g);
 
 const twoPlayers: GameConfig = {
   mode: 'individual',
@@ -118,92 +120,117 @@ describe('shell scoring and movement', () => {
     expect(stepsFor('mother', 0)).toBe(4);
     expect(entryProgress('child', 0)).toBe(4);
     expect(entryProgress('mother', 0)).toBe(0);
-    const g = applyMove(applyThrow(createGame(twoPlayers, 1), open(0)), '0-M');
+    // 8 (no shells open) then 4 then 2: Mother out on the 8, a Child out on the 4, then 2 steps.
+    let g = throwAll(createGame(twoPlayers, 1), 0, 4, 2);
+    g = applyMove(g, '0-M:0');
     expect(g.pieces.find((p) => p.id === '0-M')!.progress).toBe(0);
-    expect(g.current).toBe(0); // 8 earns another throw
   });
 });
 
-describe('holding a 4 and joining 4 + 4', () => {
-  it('lets the player keep a 4 and throw again', () => {
-    const g = applyThrow(createGame(twoPlayers, 1), open(4));
-    expect(g.canHold).toBe(true);
-    const held = applyThrow(g, open(2));
-    expect(held.pending.map((t) => t.open)).toEqual([4, 2]);
-    expect(held.events.map((e) => e.type)).toEqual(['hold', 'throw']);
+describe('throw first, then use every throw', () => {
+  it('keeps throwing after a 4 or an 8; nothing moves until a 1, 2 or 3', () => {
+    let g = applyThrow(createGame(twoPlayers, 1), open(4));
+    expect(g.phase).toBe('awaitingThrow');
+    expect(g.current).toBe(0);
+    expect(g.legalMoves).toEqual([]);
+    expect(g.events.map((e) => e.type)).toEqual(['throw', 'extraTurn']);
+    g = applyThrow(g, open(5));
+    expect(g.phase).toBe('awaitingThrow');
+    g = applyThrow(g, open(2));
+    expect(g.pending.map((t) => t.open)).toEqual([4, 5, 2]);
+    expect(g.phase).toBe('awaitingMove');
+  });
+
+  it('loses the whole turn when not every throw can be used (only the Mother left: 4 then 3)', () => {
+    const g = place(createGame(twoPlayers, 1), { '0-M': 5, '0-C1': HOME_INDEX, '0-C2': HOME_INDEX });
+    const after = throwAll(g, 4, 3); // the Mother can use the 4 but never a 3
+    expect(after.current).toBe(1);
+    expect(after.pending).toEqual([]);
+    expect(after.pieces.find((p) => p.id === '0-M')!.progress).toBe(5); // nothing moved
+    expect(after.events.map((e) => e.type)).toEqual(['throw', 'noMove']);
+  });
+
+  it('moves the Mother when every throw fits (only the Mother left: 4 then 2)', () => {
+    let g = place(createGame(twoPlayers, 1), { '0-M': 5, '0-C1': HOME_INDEX, '0-C2': HOME_INDEX });
+    g = throwAll(g, 4, 2);
+    expect(g.phase).toBe('awaitingMove');
+    g = applyMove(g, g.legalMoves[0]!.id);
+    g = applyMove(g, g.legalMoves[0]!.id);
+    expect(g.pieces.find((p) => p.id === '0-M')!.progress).toBe(8); // 2 + 1 steps
+    expect(g.current).toBe(1);
+  });
+
+  it('ends the turn at once on a 4 that can never be used (last piece needs exactly 2)', () => {
+    const g = place(createGame(twoPlayers, 1), { '0-M': HOME_INDEX, '0-C1': HOME_INDEX, '0-C2': HOME_INDEX - 2 });
+    const after = applyThrow(g, open(4));
+    expect(after.current).toBe(1); // no extra throw
+    expect(after.phase).toBe('awaitingThrow');
+    expect(after.pending).toEqual([]);
+    expect(after.events.map((e) => e.type)).toEqual(['throw', 'noMove']);
+  });
+
+  it('keeps throwing on a 4 that only fits once another 4 joins it for the Mother', () => {
+    const g = place(createGame(twoPlayers, 1), { '0-C1': HOME_INDEX, '0-C2': HOME_INDEX });
+    let after = applyThrow(g, open(4));
+    expect(after.phase).toBe('awaitingThrow');
+    expect(after.current).toBe(0);
+    after = throwAll(after, 4, 1);
+    // 4 + 4 releases the Mother, but nothing can use the 1: the turn is lost.
+    expect(after.current).toBe(1);
+    const joined = throwAll(g, 4, 4, 2);
+    expect(joined.legalMoves).toEqual([expect.objectContaining({ join: true, pieceId: '0-M' })]);
+  });
+
+  it('only offers moves that leave the other throws usable', () => {
+    // Children 3 and 4 from home, the Mother home; throws 4 and 3. Both finish
+    // (4 for one, 3 for the other) – but if the second Child took the 3, nothing
+    // could use the 4, so that move isn't offered.
+    const g = place(createGame(twoPlayers, 1), { '0-C1': HOME_INDEX - 3, '0-C2': HOME_INDEX - 4, '0-M': HOME_INDEX });
+    const ids = throwAll(g, 4, 3).legalMoves.map((m) => m.id).sort();
+    expect(ids).toEqual(['0-C1:1', '0-C2:0']);
   });
 
   it('joins two 4s into an 8 to release the Mother', () => {
-    let g = applyThrow(applyThrow(createGame(twoPlayers, 1), open(4)), open(4));
+    let g = throwAll(createGame(twoPlayers, 1), 4, 4, 4, 3);
     const join = g.legalMoves.find((m) => m.join)!;
-    expect(join).toMatchObject({ pieceId: '0-M', uses: [0, 1], enters: true, to: 0 });
+    expect(join).toMatchObject({ pieceId: '0-M', enters: true, to: 0 });
     g = applyMove(g, join.id);
     expect(g.pieces.find((p) => p.id === '0-M')!.progress).toBe(0);
-    expect(g.pending).toEqual([]);
-    expect(g.phase).toBe('awaitingThrow');
-    expect(g.current).toBe(0);
+    expect(g.pending.map((t) => t.open)).toEqual([4, 3]);
   });
 
   it('can still use two 4s separately', () => {
-    let g = applyThrow(applyThrow(createGame(twoPlayers, 1), open(4)), open(4));
+    let g = throwAll(createGame(twoPlayers, 1), 4, 4, 1);
+    // Both Children come out on the 4s, then one moves 1.
+    expect(g.legalMoves.some((m) => m.join)).toBe(false); // joining would waste the 1
     g = applyMove(g, '0-C1:0');
-    expect(g.pending.map((t) => t.open)).toEqual([4]);
-    expect(g.legalMoves.some((m) => m.join)).toBe(false);
-    g = applyMove(g, g.legalMoves.find((m) => m.pieceId === '0-C2')!.id);
+    g = applyMove(g, g.legalMoves.find((m) => m.pieceId === '0-C2' && m.enters)!.id);
     expect(g.pieces.filter((p) => p.kind === 'child' && p.progress === 0)).toHaveLength(2);
+    g = applyMove(g, g.legalMoves[0]!.id);
+    expect(g.current).toBe(1);
   });
 
   it('only joins 4s for the Mother, and only two 4s', () => {
     const out = place(createGame(twoPlayers, 1), { '0-M': 3 });
-    const g = applyThrow(applyThrow(out, open(4)), open(4));
+    const g = throwAll(out, 4, 4, 2);
     expect(g.legalMoves.some((m) => m.join)).toBe(false);
-  });
-
-  it('uses a held 4 and a different next throw separately', () => {
-    let g = place(createGame(twoPlayers, 1), { '0-C1': 0 });
-    g = applyThrow(applyThrow(g, open(4)), open(2));
-    expect(g.legalMoves.some((m) => m.join)).toBe(false);
-    expect(g.canHold).toBe(false);
-    g = applyMove(g, '0-C1:1'); // the 2
-    g = applyMove(g, g.legalMoves.find((m) => m.pieceId === '0-C1')!.id); // then the 4
-    expect(g.pieces.find((p) => p.id === '0-C1')!.progress).toBe(6);
-    expect(g.current).toBe(1); // the 2 ended the chain
-  });
-
-  it('lets the player keep an 8, throw again, and use both in any order', () => {
-    // Mother on her entry square, a Child 4 steps ahead (where the Mother's 4 would land).
-    let g = place(createGame(twoPlayers, 1), { '0-M': 0, '0-C1': 4 });
-    g = applyThrow(g, open(5));
-    expect(g.canHold).toBe(true);
-    g = applyThrow(g, open(3)); // keep the 8, throw a 3
-    expect(g.pending.map((t) => t.open)).toEqual([5, 3]);
-    g = applyMove(g, '0-C1:1'); // Child moves 3 first, clearing the square
-    expect(g.pieces.find((p) => p.id === '0-C1')!.progress).toBe(7);
-    g = applyMove(g, '0-M:0'); // then the kept 8 moves the Mother 4
-    expect(g.pieces.find((p) => p.id === '0-M')!.progress).toBe(4);
-    expect(g.current).toBe(1); // the 3 ended the chain
   });
 
   it('only joins two 4s, never a 4 and an 8', () => {
-    const g = applyThrow(applyThrow(createGame(twoPlayers, 1), open(4)), open(5));
+    const g = throwAll(createGame(twoPlayers, 1), 4, 5, 3);
     expect(g.legalMoves.some((m) => m.join)).toBe(false);
   });
 
-  it('keeps a 4 automatically when it cannot be used but the Mother could join it', () => {
-    const g = place(createGame(twoPlayers, 1), { '0-C1': HOME_INDEX, '0-C2': HOME_INDEX });
-    const after = applyThrow(g, open(4));
-    expect(after.phase).toBe('awaitingThrow');
-    expect(after.current).toBe(0);
-    expect(after.pending.map((t) => t.open)).toEqual([4]);
-    const joined = applyThrow(after, open(4));
-    expect(joined.legalMoves).toEqual([expect.objectContaining({ join: true, pieceId: '0-M' })]);
-  });
-
-  it('drops an unused held 4 when the chain ends', () => {
-    const g = place(createGame(twoPlayers, 1), { '0-C1': HOME_INDEX, '0-C2': HOME_INDEX });
-    const after = applyThrow(applyThrow(g, open(4)), open(1));
-    expect(after.current).toBe(1);
-    expect(after.pending).toEqual([]);
+  it('uses the throws in any order that works, e.g. clearing a square first', () => {
+    // Mother on her entry square, a Child 4 steps ahead (where the Mother's 4 would land).
+    let g = place(createGame(twoPlayers, 1), { '0-M': 0, '0-C1': 4 });
+    g = throwAll(g, 5, 3);
+    expect(g.pending.map((t) => t.open)).toEqual([5, 3]);
+    g = applyMove(g, '0-C1:1'); // Child moves 3 first, clearing the square
+    expect(g.pieces.find((p) => p.id === '0-C1')!.progress).toBe(7);
+    g = applyMove(g, '0-M:0'); // then the 8 moves the Mother 4
+    expect(g.pieces.find((p) => p.id === '0-M')!.progress).toBe(4);
+    expect(g.current).toBe(1);
   });
 });
 
@@ -217,19 +244,17 @@ describe('turn flow', () => {
   });
 
   it('gives only children as options on 4 open from the start', () => {
-    const g = applyThrow(createGame(twoPlayers, 1), open(4));
+    const g = throwAll(createGame(twoPlayers, 1), 4, 1);
     expect(g.phase).toBe('awaitingMove');
-    expect(g.legalMoves.map((m) => m.pieceId).sort()).toEqual(['0-C1', '0-C2']);
+    expect([...new Set(g.legalMoves.map((m) => m.pieceId))].sort()).toEqual(['0-C1', '0-C2']);
   });
 
   it('gives an extra throw after 4 or 5', () => {
     let g = applyThrow(createGame(twoPlayers, 1), open(4));
-    g = applyMove(g, '0-C1');
     expect(g.current).toBe(0);
     expect(g.phase).toBe('awaitingThrow');
-    g = applyThrow(g, open(5));
-    g = applyMove(g, '0-M');
-    expect(g.current).toBe(0);
+    g = throwAll(g, 5, 1);
+    g = applyMove(g, '0-M:1');
     expect(g.pieces.find((p) => p.id === '0-M')!.progress).toBe(0);
   });
 
@@ -239,19 +264,15 @@ describe('turn flow', () => {
     expect(g.current).toBe(1);
   });
 
-  it('keeps an unusable 8 and the extra throw, then drops it if still unusable', () => {
+  it('ends the turn on an 8 that can never be used, with no extra throw', () => {
     const g = place(createGame(twoPlayers, 1), { '0-M': 23, '0-C1': HOME_INDEX, '0-C2': HOME_INDEX });
     const after = applyThrow(g, open(5)); // Mother would overshoot
-    expect(after.current).toBe(0);
-    expect(after.phase).toBe('awaitingThrow');
-    expect(after.events.map((e) => e.type)).toEqual(['throw', 'hold']);
-    const next = applyThrow(after, open(3)); // still nothing fits
-    expect(next.current).toBe(1);
-    expect(next.pending).toEqual([]);
+    expect(after.current).toBe(1);
+    expect(after.pending).toEqual([]);
   });
 
   it('places a Child entering on 5 four steps along the route', () => {
-    const g = applyMove(applyThrow(createGame(twoPlayers, 1), open(5)), '0-C2');
+    const g = applyMove(throwAll(createGame(twoPlayers, 1), 5, 1), '0-C2:0');
     expect(g.pieces.find((p) => p.id === '0-C2')!.progress).toBe(4);
   });
 
@@ -265,7 +286,7 @@ describe('turn flow', () => {
   });
 
   it('rejects moves for pieces without a legal move', () => {
-    const g = applyThrow(createGame(twoPlayers, 1), open(4));
+    const g = throwAll(createGame(twoPlayers, 1), 4, 1);
     expect(() => applyMove(g, '0-M')).toThrow();
     expect(() => applyMove(g, '1-C1')).toThrow();
   });
@@ -357,18 +378,18 @@ describe('captures and safe squares', () => {
   it('still lets opponents of either kind share an X square', () => {
     // Bottom index 8 is the top X (0,2), where the top player's Mother waits.
     const g = place(createGame(twoPlayers, 1), { '0-C1': 4, '1-M': 0 });
-    const move = applyThrow(g, open(4)).legalMoves.find((m) => m.pieceId === '0-C1')!;
+    const move = throwAll(g, 4, 1).legalMoves.find((m) => m.pieceId === '0-C1' && m.uses[0] === 0)!;
     expect(move).toMatchObject({ to: 8, captures: [] });
   });
 
   it('cannot capture on a safe square, so pieces share it', () => {
     // Bottom index 8 is the top X (0,2), which is the top player's entry square.
     let g = place(createGame(twoPlayers, 1), { '0-C1': 4, '1-C1': 0 });
-    g = applyThrow(g, open(4));
-    const move = g.legalMoves.find((m) => m.pieceId === '0-C1')!;
+    g = throwAll(g, 4, 1);
+    const move = g.legalMoves.find((m) => m.pieceId === '0-C1' && m.uses[0] === 0)!;
     expect(move.to).toBe(8);
     expect(move.captures).toEqual([]);
-    g = applyMove(g, '0-C1');
+    g = applyMove(g, move.id);
     expect(g.pieces.find((p) => p.id === '1-C1')!.progress).toBe(0);
   });
 
@@ -381,7 +402,7 @@ describe('captures and safe squares', () => {
   it('lets your own pieces share an X square', () => {
     // Index 4 is the right-hand X (2,4).
     let g = place(createGame(twoPlayers, 1), { '0-C1': 0, '0-C2': 4 });
-    g = applyMove(applyThrow(g, open(4)), '0-C1:0');
+    g = applyMove(throwAll(g, 4, 1), '0-C1:0');
     expect(g.pieces.filter((p) => p.owner === 0 && p.progress === 4)).toHaveLength(2);
   });
 
@@ -392,11 +413,10 @@ describe('captures and safe squares', () => {
   });
 
   it('lets a captured Mother re-enter only on an 8', () => {
-    let g = place(createGame(twoPlayers, 1), { '0-C1': HOME_INDEX, '0-C2': HOME_INDEX });
-    expect(applyThrow(g, open(4)).legalMoves).toEqual([]);
-    expect(applyThrow(g, open(0)).legalMoves).toEqual([expect.objectContaining({ pieceId: '0-M', to: 0 })]);
-    g = applyThrow(g, open(5));
-    expect(g.legalMoves).toEqual([expect.objectContaining({ pieceId: '0-M', enters: true, to: 0 })]);
+    const g = place(createGame(twoPlayers, 1), { '0-C1': HOME_INDEX, '0-C2': HOME_INDEX });
+    expect(throwAll(g, 4, 2).current).toBe(1);
+    expect(throwAll(g, 0, 2).legalMoves).toEqual([expect.objectContaining({ pieceId: '0-M', to: 0 })]);
+    expect(throwAll(g, 5, 2).legalMoves).toEqual([expect.objectContaining({ pieceId: '0-M', enters: true, to: 0 })]);
   });
 
 });
@@ -594,8 +614,8 @@ describe('7×7 board', () => {
 
   it('plays by the same rules: entry, moves and like-for-like captures', () => {
     let g = createGame(seven, 1);
-    g = applyThrow(g, open(4)); // a 4 brings a Child out
-    const enter = g.legalMoves.find((m) => m.pieceId === '0-C1')!;
+    g = throwAll(g, 4, 1); // a 4 brings a Child out
+    const enter = g.legalMoves.find((m) => m.pieceId === '0-C1' && m.enters)!;
     expect(enter).toMatchObject({ to: 0, enters: true });
     // A Child of seat 2 standing 3 squares along seat 0's route (a plain square) can be captured.
     const target = B7.routes[0][3]!;

@@ -440,7 +440,8 @@ export default function GameScreen() {
   const canUndo = !online && undoCount > 0 && !busy && !tutorial && game.phase !== 'finished';
 
   // In the guided game only the action the step asks for is offered.
-  const showHold = humanTurn && !busy && game.phase === 'awaitingMove' && game.canHold && (!step || !!step.allowHold);
+  // (A game saved under the old rules may still offer to keep a 4 and throw again.)
+  const showHold = humanTurn && !busy && game.phase === 'awaitingMove' && game.canHold && !step;
   const showThrow = humanTurn && game.phase === 'awaitingThrow' && (!step || !!step.allowThrow);
 
   const coach =
