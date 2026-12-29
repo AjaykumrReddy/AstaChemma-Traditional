@@ -1,4 +1,4 @@
-import { cellAt, isSafeCell, sameCell } from './board';
+import { cellKey, isSafeCell } from './board';
 import {
   SHELL_COUNT,
   applyMove,
@@ -7,44 +7,145 @@ import {
   areTeammates,
   canCapture,
   controlledPlayer,
-  entryProgress,
   makeThrow,
   pieceCell,
   piecesOf,
   seatOf,
-  stepsFor,
   throwProbability,
 } from './rules';
 import { expectedTurnsToFinish } from './race';
 import type { BotLevel, GameState, Move, Piece, ShellThrow } from './types';
 
+// ---------------------------------------------------------------------------
+// Capture risk over a whole turn of throws
+// ---------------------------------------------------------------------------
+
 /**
- * Chance that some opponent can land on `piece` with their next throw.
- * Pieces on safe squares, at home or in the starting area are never at risk.
+ * A turn's run of throws: any 4s and 8s, ending with a 1, 2 or 3. Runs with
+ * more than three 4s/8s are rare enough (about 0.2%) to leave out.
+ */
+function turnRuns(): { values: number[]; p: number }[] {
+  const p4 = throwProbability(4);
+  const p8 = throwProbability(0) + throwProbability(SHELL_COUNT);
+  const runs: { values: number[]; p: number }[] = [];
+  for (let extra = 0; extra <= 3; extra++) {
+    for (let eights = 0; eights <= extra; eights++) {
+      const fours = extra - eights;
+      let orders = 1;
+      for (let i = 0; i < eights; i++) orders = (orders * (extra - i)) / (i + 1);
+      const pre = orders * p4 ** fours * p8 ** eights;
+      for (const last of [1, 2, 3]) {
+        runs.push({ values: [...Array<number>(fours).fill(4), ...Array<number>(eights).fill(8), last], p: pre * throwProbability(last) });
+      }
+    }
+  }
+  return runs;
+}
+
+/** Totals of every non-empty choice of these values (each one a square the piece can stop on). */
+function subsetSums(values: number[]): Set<number> {
+  const sums = new Set<number>();
+  for (let mask = 1; mask < 1 << values.length; mask++) {
+    let total = 0;
+    values.forEach((v, i) => {
+      if (mask & (1 << i)) total += v;
+    });
+    sums.add(total);
+  }
+  return sums;
+}
+
+const REACH_MAX = 64;
+
+/**
+ * Chance that a piece can stop on a square during its next turn, by kind and
+ * by where it starts. On the board the index is the distance ahead; from the
+ * starting area it is the route index (0 = entry square). A piece may stop
+ * after each throw it uses, so any part of the run can bring it there.
+ */
+const REACH = (() => {
+  const table = {
+    childOn: new Float64Array(REACH_MAX),
+    childYard: new Float64Array(REACH_MAX),
+    motherOn: new Float64Array(REACH_MAX),
+    motherYard: new Float64Array(REACH_MAX),
+  };
+  const add = (into: Float64Array, spots: Set<number>, p: number) => {
+    for (const d of spots) if (d >= 0 && d < REACH_MAX) into[d]! += p;
+  };
+  for (const { values, p } of turnRuns()) {
+    add(table.childOn, subsetSums(values), p);
+    // A Mother moves half of 2s, 4s and 8s (two 4s may join: same total).
+    const halves = values.filter((v) => v % 2 === 0).map((v) => v / 2);
+    add(table.motherOn, subsetSums(halves), p);
+    // Coming on: a Child with a 4 (entry square) or an 8 (4 squares in);
+    // a Mother with an 8 or two joined 4s.
+    const yardChild = new Set<number>();
+    values.forEach((v, i) => {
+      if (v !== 4 && v !== 8) return;
+      const at = v === 4 ? 0 : 4;
+      yardChild.add(at);
+      for (const s of subsetSums(values.filter((_, j) => j !== i))) yardChild.add(at + s);
+    });
+    add(table.childYard, yardChild, p);
+    const yardMother = new Set<number>();
+    const entries: number[][] = [];
+    const e8 = values.indexOf(8);
+    if (e8 >= 0) entries.push([e8]);
+    const f1 = values.indexOf(4);
+    const f2 = f1 < 0 ? -1 : values.indexOf(4, f1 + 1);
+    if (f2 >= 0) entries.push([f1, f2]);
+    for (const used of entries) {
+      yardMother.add(0);
+      const rest = values.filter((v, j) => !used.includes(j) && v % 2 === 0).map((v) => v / 2);
+      for (const s of subsetSums(rest)) yardMother.add(s);
+    }
+    add(table.motherYard, yardMother, p);
+  }
+  return table;
+})();
+
+/** Route indexes of every square, per board and seat (a route may pass a square twice). */
+const routeIndex = new WeakMap<object, Map<string, number[]>[]>();
+function indexesOn(board: ReturnType<typeof boardOf>, seat: number, key: string): number[] {
+  let perSeat = routeIndex.get(board);
+  if (!perSeat) {
+    perSeat = [0, 1, 2, 3].map((s) => {
+      const map = new Map<string, number[]>();
+      board.routes[s as 0].forEach((cell, i) => {
+        const k = cellKey(cell);
+        map.set(k, [...(map.get(k) ?? []), i]);
+      });
+      return map;
+    });
+    routeIndex.set(board, perSeat);
+  }
+  return perSeat[seat]!.get(key) ?? [];
+}
+
+/**
+ * Chance that some opponent can land on `piece` during their next turn
+ * (all of its throws, not just one). Pieces on safe squares, at home or in
+ * the starting area are never at risk.
  */
 export function captureRisk(state: GameState, piece: Piece): number {
   const board = boardOf(state);
   if (piece.progress < 0 || piece.progress >= board.home) return 0;
   const target = pieceCell(state, piece);
   if (!target || isSafeCell(board, target)) return 0;
+  const key = cellKey(target);
 
   let survive = 1;
   for (const other of state.pieces) {
     if (other.progress >= board.home) continue;
     if (!canCapture(state, other, piece)) continue;
-    const seat = seatOf(state, other.owner);
     let hit = 0;
-    for (let open = 0; open <= SHELL_COUNT; open++) {
-      let dest: number | null;
-      if (other.progress < 0) {
-        dest = entryProgress(other.kind, open);
-      } else {
-        const steps = stepsFor(other.kind, open);
-        dest = steps === null ? null : other.progress + steps;
-      }
-      if (dest === null || dest >= board.home) continue;
-      const cell = cellAt(board, seat, dest);
-      if (cell && sameCell(cell, target)) hit += throwProbability(open);
+    for (const at of indexesOn(board, seatOf(state, other.owner), key)) {
+      if (at >= board.home) continue;
+      let chance = 0;
+      if (other.progress < 0) chance = (other.kind === 'child' ? REACH.childYard : REACH.motherYard)[at] ?? 0;
+      else if (at > other.progress) chance = (other.kind === 'child' ? REACH.childOn : REACH.motherOn)[at - other.progress] ?? 0;
+      hit = Math.max(hit, chance);
     }
     survive *= 1 - Math.min(hit, 1);
   }
@@ -150,7 +251,8 @@ export type BotAction = { type: 'move'; move: Move } | { type: 'throw' };
 
 /**
  * The simpler computer player (Easy and Medium): take the move that looks
- * best right now, and keep a 4 only while the Mother waits to be released.
+ * best right now. (In games saved under the old rules it may still keep a 4
+ * while the Mother waits to be released.)
  */
 export function greedyBotAction(state: GameState, level: BotLevel, random: () => number = Math.random): BotAction {
   if (state.phase === 'awaitingThrow') return { type: 'throw' };
@@ -187,40 +289,72 @@ export interface SearchOptions {
 
 /**
  * Tuned by self-play: counting opponents' risk at half weight beat equal
- * weighting about 55–45, because opponents move before Hard throws again.
+ * weighting about 55–45 under the old rules (opponents move before Hard
+ * throws again). Re-checked under throw-first rules: 0.25, 0.5 and 1 play
+ * the same, within 1%.
  */
 export const HARD_SEARCH: SearchOptions = { throwsAhead: 1, ownRisk: 1, opponentRisk: 0.5 };
 
 const WIN_SCORE = 1000;
 
 /**
+ * Most positions Hard scores for one decision. Long runs of throws (say
+ * 4, 8, 4, 8, 3) can be used in thousands of orders; past this many the rest
+ * are judged as they stand, so a move never takes more than a moment.
+ */
+const SEARCH_BUDGET = 1500;
+
+/** One decision's search: positions already scored (many move orders meet), and work done so far. */
+interface Search {
+  me: number;
+  opts: SearchOptions;
+  seen: Map<string, number>;
+  nodes: number;
+}
+
+/** Positions that play out the same: pieces, throws still to use (in any order), and what comes next. */
+function positionKey(state: GameState, throwsLeft: number): string {
+  const pending = state.pending.map((t) => t.open).sort().join('');
+  const pieces = state.pieces.map((p) => p.progress).join(',');
+  return `${state.phase}|${state.current}|${state.bonusThrow ? 1 : 0}|${throwsLeft}|${pending}|${pieces}`;
+}
+
+/**
  * Best score `me` can reach from `state` before the turn passes on.
  * Moves are free to explore; each extra throw costs one unit of `throwsLeft`
  * and is averaged over all six results by their probability.
  */
-function searchTurn(state: GameState, me: number, throwsLeft: number, opts: SearchOptions): number {
+function searchTurn(state: GameState, throwsLeft: number, search: Search): number {
+  const { me, opts } = search;
   if (state.phase === 'finished') {
     return state.winners.some((w) => areTeammates(state, w, me)) ? WIN_SCORE : -WIN_SCORE;
   }
-  // The turn has passed on: judge the position as it stands.
-  if (state.current !== me) return evaluate(state, me, opts.ownRisk, opts.opponentRisk);
+  // The turn has passed on (or the search has done enough): judge the position as it stands.
+  if (state.current !== me || search.nodes >= SEARCH_BUDGET) return evaluate(state, me, opts.ownRisk, opts.opponentRisk);
 
+  const key = positionKey(state, throwsLeft);
+  const known = search.seen.get(key);
+  if (known !== undefined) return known;
+  search.nodes++;
+
+  let best: number;
   if (state.phase === 'awaitingMove') {
-    let best = -Infinity;
-    for (const move of state.legalMoves) best = Math.max(best, searchTurn(applyMove(state, move.id), me, throwsLeft, opts));
-    // Keeping the 4/8 and throwing again is another option.
-    if (state.canHold && throwsLeft > 0) best = Math.max(best, expectThrow(state, me, throwsLeft - 1, opts));
-    return best;
+    best = -Infinity;
+    for (const move of state.legalMoves) best = Math.max(best, searchTurn(applyMove(state, move.id), throwsLeft, search));
+    // (Games saved under the old rules may still offer to keep a 4 or 8.)
+    if (state.canHold && throwsLeft > 0) best = Math.max(best, expectThrow(state, throwsLeft - 1, search));
+  } else {
+    // Another throw is due (an extra throw, or kept throws waiting).
+    best = throwsLeft > 0 ? expectThrow(state, throwsLeft - 1, search) : evaluate(state, me, opts.ownRisk, opts.opponentRisk);
   }
-
-  // Another throw is due (an extra throw, or kept throws waiting).
-  return throwsLeft > 0 ? expectThrow(state, me, throwsLeft - 1, opts) : evaluate(state, me, opts.ownRisk, opts.opponentRisk);
+  search.seen.set(key, best);
+  return best;
 }
 
 /** Average outcome of throwing now, over all six possible results. */
-function expectThrow(state: GameState, me: number, throwsLeft: number, opts: SearchOptions): number {
+function expectThrow(state: GameState, throwsLeft: number, search: Search): number {
   let total = 0;
-  for (const { result, p } of THROW_OUTCOMES) total += p * searchTurn(applyThrow(state, result), me, throwsLeft, opts);
+  for (const { result, p } of THROW_OUTCOMES) total += p * searchTurn(applyThrow(state, result), throwsLeft, search);
   return total;
 }
 
@@ -230,21 +364,21 @@ function expectThrow(state: GameState, me: number, throwsLeft: number, opts: Sea
  */
 export function searchBotAction(state: GameState, opts: SearchOptions = HARD_SEARCH): BotAction {
   if (state.phase === 'awaitingThrow') return { type: 'throw' };
-  const me = state.current;
   const first = state.legalMoves[0];
   if (!first) return { type: 'throw' };
+  const search: Search = { me: state.current, opts, seen: new Map(), nodes: 0 };
 
   let best: BotAction = { type: 'move', move: first };
   let bestScore = -Infinity;
   for (const move of state.legalMoves) {
-    const score = searchTurn(applyMove(state, move.id), me, opts.throwsAhead, opts);
+    const score = searchTurn(applyMove(state, move.id), opts.throwsAhead, search);
     if (score > bestScore) {
       bestScore = score;
       best = { type: 'move', move };
     }
   }
   if (state.canHold && opts.throwsAhead > 0) {
-    const holdScore = expectThrow(state, me, opts.throwsAhead - 1, opts);
+    const holdScore = expectThrow(state, opts.throwsAhead - 1, search);
     if (holdScore > bestScore) best = { type: 'throw' };
   }
   return best;

@@ -295,11 +295,18 @@ function afterMove(state: GameState, move: Move): GameState {
 
 /**
  * Whether the current player can use every pending throw, in some order.
- * Winning the game with throws to spare counts as using them.
+ * Winning the game with throws to spare counts as using them. `seen`
+ * remembers positions already answered: long runs of throws can be used in
+ * thousands of orders that meet in the same few positions.
  */
-function canUseAll(state: GameState, ignoreBlocks = false): boolean {
+function canUseAll(state: GameState, ignoreBlocks = false, seen = new Map<string, boolean>()): boolean {
   if (state.pending.length === 0 || winnersAfter(state).length > 0) return true;
-  return movesFor(state, state.current, state.pending, ignoreBlocks).some((m) => canUseAll(afterMove(state, m), ignoreBlocks));
+  const key = `${state.pending.map((t) => t.open).sort().join('')}|${state.pieces.map((p) => p.progress).join(',')}`;
+  const known = seen.get(key);
+  if (known !== undefined) return known;
+  const result = movesFor(state, state.current, state.pending, ignoreBlocks).some((m) => canUseAll(afterMove(state, m), ignoreBlocks, seen));
+  seen.set(key, result);
+  return result;
 }
 
 /**
@@ -309,7 +316,8 @@ function canUseAll(state: GameState, ignoreBlocks = false): boolean {
  */
 export function legalMovesFor(state: GameState, playerIndex: number, pending: ShellThrow[]): Move[] {
   const withPending = { ...state, current: playerIndex, pending };
-  return movesFor(withPending, playerIndex, pending).filter((m) => canUseAll(afterMove(withPending, m)));
+  const seen = new Map<string, boolean>();
+  return movesFor(withPending, playerIndex, pending).filter((m) => canUseAll(afterMove(withPending, m), false, seen));
 }
 
 /** A representative 4 (four shells open). */
