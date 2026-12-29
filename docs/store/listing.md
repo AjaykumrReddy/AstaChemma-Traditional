@@ -13,6 +13,7 @@ Images in this folder:
 | `screenshots-en/1…8.png` | Phone screenshots, English (1080 × 1920) |
 | `screenshots-te/1…8.png` | Phone screenshots, Telugu listing (1080 × 1920) |
 | `raw/` | The plain app screenshots the framed ones were made from |
+| `description-en.txt`, `description-te.txt` | Full descriptions, ready to copy into the Console |
 
 The screenshots come from the real app, with sample players and coins.
 
@@ -116,15 +117,6 @@ MADE WITH CARE
 | 7 | Climb the weekly leaderboard · Win online games against real players | లీడర్‌బోర్డ్‌లో పైకి ఎదగండి · నిజమైన ఆటగాళ్లపై ఆన్‌లైన్‌లో గెలవండి |
 | 8 | Learn as you play · A guided first game and clear rules | ఆడుతూనే నేర్చుకోండి · గైడెడ్ మొదటి ఆట, సులభమైన నియమాలు |
 
----|---|---|
-| 1 | Asta Chemma, the way your family plays | మీ ఇంట్లో ఆడే అష్ట చెమ్మ |
-| 2 | Tap the mat, throw the cowries | చాపను నొక్కి గవ్వలు వేయండి |
-| 3 | 5×5 or the big 7×7 board | 5×5 లేదా పెద్ద 7×7 బోర్డు |
-| 4 | Face to face on one phone | ఒకే ఫోన్‌లో ఎదురెదురుగా |
-| 5 | Play online | ఆన్‌లైన్ ఆట |
-| 6 | Earn coins, collect new looks | నాణేలు సంపాదించండి |
-| 7 | Climb the weekly leaderboard | లీడర్‌బోర్డ్‌లో పైకి ఎదగండి |
-| 8 | Learn as you play | ఆడుతూనే నేర్చుకోండి |
 
 ---
 
